@@ -34,8 +34,8 @@ It follows the car along the route line, speaks each maneuver, notices when you 
 
 ```yaml
 dependencies:
-  flutter_osrm_navigation: ^0.3.1
-  material_ui: ^1.11.1
+  flutter_osrm_navigation: ^0.3.2
+  material_ui: ^1.12.0
 ```
 
 The widgets are built on [material_ui](https://pub.dev/packages/material_ui), the Material library that replaced `package:flutter/material.dart` in Flutter 3.47, and read its `Theme`. Your app should use `package:material_ui/material_ui.dart` too. An app still on `package:flutter/material.dart` stays on `flutter_osrm_navigation: ^0.2.3`.

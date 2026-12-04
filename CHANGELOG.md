@@ -1,3 +1,11 @@
+## 0.3.2
+
+* Dependencies at their latest versions: flutter_map 8.4.0 and material_ui 1.12.0. The rest were already there. No API of the package changed and nothing had to be migrated
+* flutter_map 8.4.0 draws a grid on the map background where tiles have not loaded yet. `NavigationMap` leaves that default as it is
+* Example: Android Gradle Plugin 9.3.1, Kotlin 2.4.20 and Gradle 9.5.0, for Flutter 3.50
+
+No code changes.
+
 ## 0.3.1
 
 * Fix: a route with no length crashed `start` with a RangeError and left the controller half set up. A route to the spot the car is already on comes back as the same point twice, with a depart and an arrive step. Now `NavRoute.usable` is false for it (new `NavRoute.hasLength`, under a metre once repeated points are merged), and `start` and `navigateTo` take it and start arrived: `isActive` and `arrived` true, `DestinationReached`, the arrival said

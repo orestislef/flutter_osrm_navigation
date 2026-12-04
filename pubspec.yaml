@@ -1,6 +1,6 @@
 name: flutter_osrm_navigation
 description: Turn-by-turn navigation for flutter_map on any OSRM or Valhalla server. Off-route rerouting, voice prompts, a banner and map layers you can recolor.
-version: 0.3.1
+version: 0.3.2
 homepage: https://github.com/orestislef/flutter_osrm_navigation
 repository: https://github.com/orestislef/flutter_osrm_navigation
 issue_tracker: https://github.com/orestislef/flutter_osrm_navigation/issues
@@ -30,11 +30,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_map: ^8.3.2
+  flutter_map: ^8.4.0
   flutter_tts: ^4.2.5
   geolocator: ^14.1.2
   http: ^1.6.0
-  material_ui: ^1.11.1
+  material_ui: ^1.12.0
   latlong2: ^0.10.1
 
 dev_dependencies:
