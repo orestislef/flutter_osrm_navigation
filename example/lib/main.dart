@@ -96,6 +96,12 @@ class _NavigationPageState extends State<NavigationPage> {
   bool _simulating = false;
   String? _error;
 
+  // The small banner with the time left along the bottom, for a short map.
+  bool _compact = false;
+
+  // How far the map leans back while navigating, in degrees. 0 is flat.
+  double _tilt = 0;
+
   @override
   void initState() {
     super.initState();
@@ -217,7 +223,7 @@ class _NavigationPageState extends State<NavigationPage> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final pins = <Marker>[
+    final pins = <UprightMarker>[
       if (!_nav.isActive && _from != null) _pin(_from!, Icons.trip_origin),
       if (!_nav.isActive)
         for (final s in _stops) _pin(s, Icons.circle),
@@ -239,7 +245,12 @@ class _NavigationPageState extends State<NavigationPage> {
               tileBuilder: dark ? darkModeTileBuilder : null,
             ),
           ],
-          topLayers: [MarkerLayer(markers: pins)],
+          // Upright when the map turns, and when it is tilted.
+          uprightMarkers: pins,
+          bannerLayout: _compact
+              ? NavigationBannerLayout.compact
+              : NavigationBannerLayout.full,
+          tilt: _tilt,
           bannerActions: [
             IconButton(
               tooltip: 'Stop',
@@ -251,8 +262,9 @@ class _NavigationPageState extends State<NavigationPage> {
             if (_nav.isActive && _simulating)
               Positioned(
                 left: 12,
-                // Above the speed in the bottom corner.
-                bottom: 88,
+                // Above the speed in the bottom corner, which sits higher
+                // over the compact layout's bar.
+                bottom: _compact ? 140 : 88,
                 child: SafeArea(child: _detours()),
               ),
             if (!_nav.isActive)
@@ -290,7 +302,7 @@ class _NavigationPageState extends State<NavigationPage> {
     );
   }
 
-  Marker _pin(LatLng p, IconData icon) => Marker(
+  UprightMarker _pin(LatLng p, IconData icon) => UprightMarker(
     point: p,
     width: 32,
     height: 32,
@@ -382,6 +394,32 @@ class _NavigationPageState extends State<NavigationPage> {
               ],
               selected: {widget.look},
               onSelectionChanged: (v) => widget.onLook(v.first),
+            ),
+            const SizedBox(height: 8),
+            // Both show once a navigation starts. Turn the phone sideways
+            // to see what the compact banner is for.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilterChip(
+                  label: const Text('Compact banner'),
+                  selected: _compact,
+                  onSelected: (v) => setState(() => _compact = v),
+                ),
+                SegmentedButton<double>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Flat')),
+                    ButtonSegment(value: 30, label: Text('30°')),
+                    ButtonSegment(value: 40, label: Text('40°')),
+                    ButtonSegment(value: 45, label: Text('45°')),
+                  ],
+                  selected: {_tilt},
+                  onSelectionChanged: (v) => setState(() => _tilt = v.first),
+                ),
+              ],
             ),
           ],
         ),

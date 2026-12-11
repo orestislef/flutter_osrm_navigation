@@ -25,6 +25,7 @@ It follows the car along the route line, speaks each maneuver, notices when you 
 - **OSRM, Valhalla, or your own backend.** Built in routers for both, or hand over routes from your server in OSRM's shape.
 - **Live ETA.** The time left is corrected now and then from the router (traffic, when your router knows it).
 - **A ready map.** `NavigationMap` with a camera that turns with the road, zooms with speed, keeps the car low on the screen, glides between fixes, and comes back after you pan. The current speed (km/h or mph) with the speed limit sign when the router sends limits, and the GPS accuracy circle, are on by default, each one a switch.
+- **A short map.** A compact banner for a phone held sideways or a map next to a panel, and a tilt that leans the map back so more of the road ahead fits. Both opt in.
 - **Your colors.** `NavigationStyle` is a theme extension. Out of the box everything follows your `ColorScheme`.
 - **Background.** Keeps navigating and speaking with the app in the background or the screen off.
 - **Seven languages built in** (English, Greek, Bulgarian, German, French, Spanish, Italian), picked from the app locale in one line, metric or imperial, and any other language by overriding the words and registering it.
@@ -34,7 +35,7 @@ It follows the car along the route line, speaks each maneuver, notices when you 
 
 ```yaml
 dependencies:
-  flutter_osrm_navigation: ^0.3.2
+  flutter_osrm_navigation: ^0.4.0
   material_ui: ^1.12.0
 ```
 
@@ -280,6 +281,7 @@ NavigationMap(
 | Markers | `destinationColor`, `stopColor`, `onMarkerColor` |
 | Buttons | `buttonColor`, `onButtonColor` |
 | Speed | `speedColor`, `onSpeedColor`, `speedingColor`, `onSpeedingColor`, `speedLimitColor` |
+| Tilt | `tiltFogColor` |
 
 For your own marker use `NavigationMap(positionMarker: ...)`, drawn pointing up. For your own maneuver icons use `NavigationBanner(iconBuilder: ...)`.
 
@@ -373,6 +375,114 @@ NavigationMap(
 
 The speed follows the units and the language: `km/h` in English, `χλμ/ώ` in Greek, `mph` with `DistanceUnits.imperial`. `NavigationSpeedometer(controller: controller)` is the same badge for your own layout.
 It also works with no route at all, from a controller you only feed fixes: `NavigationSpeedometer(controller: controller, onlyWhileNavigating: false)`.
+
+### A short map: the compact banner
+
+On a phone held sideways, or a map that shares the screen with a panel, the full banner covers a good half of the map. The compact layout leaves the road free:
+
+```dart
+NavigationMap(
+  controller: controller,
+  bannerLayout: NavigationBannerLayout.auto,
+  layers: [...],
+)
+```
+
+| `bannerLayout` | |
+|---|---|
+| `full` | The default. One card across the top, with the "then" row and the footer |
+| `compact` | A small card at the top start, the time left in a bar along the bottom |
+| `auto` | `compact` when the map is shorter than 420 logical pixels (`NavigationMap.compactBelowHeight`), `full` otherwise. It goes by the height of the map, not of the screen |
+
+In compact:
+
+- The card has the maneuver icon, the distance and the name of the street (`NavStep.streetName`, or its `ref`), on two lines at most. A roundabout keeps its exit in front ("2nd · Main Street"). When the road has no name, and for an arrival, the instruction shows instead. It is half the map wide, at least 280 and at most `bannerMaxWidth`.
+- The maneuver right after, when it comes close, is a small chip under the card with the word and the icon.
+- Recalculating, arrived, off the route and a weak GPS each take one row of the card.
+- The voice button is a round map button at the top end. In a browser that waits for a tap it is that button that asks for it.
+- The time left, the distance and the arrival time are one line of 44 along the bottom, with your `bannerActions` at its end. `etaBarPadding` is the space around it.
+- The speed and the re-center button move up above that bar, and the re-center button loses its label.
+
+The pieces are widgets of their own, for a layout of your own:
+
+```dart
+NavigationBanner(controller: controller, compact: true, showFooter: false)
+NavigationVoiceButton(controller: controller)
+NavigationEtaBar(
+  controller: controller,
+  actions: [IconButton(icon: const Icon(Icons.close), onPressed: controller.stop)],
+)
+```
+
+`NavigationBanner` takes `showThen` and `showFooter` in both shapes. With `compact` and `showFooter` the time left is a row of the card. The full banner with `showFooter: false` and a `NavigationEtaBar` somewhere else shows the same line once.
+
+### Tilt
+
+The map can lean back around the position, so more of the road ahead fits, the way a short map needs it:
+
+```dart
+NavigationMap(
+  controller: controller,
+  tilt: 35,                      // degrees, 0 is flat (the default)
+  tiltDistance: 1.6,             // the eye's distance in map heights
+  tiltOnlyWhileNavigating: true, // lean back at the start, flat again at the end
+  tiltFog: true,                 // a haze over the far edge
+  layers: [...],
+)
+```
+
+flutter_map has no camera pitch, so this is a perspective drawing of the flat map. Everything in `layers` and `topLayers` leans with it, and so do the labels inside raster tiles. Labels that stay upright and 3D buildings need vector tiles with a real pitch, which is not what this package draws.
+
+- The position stays where `positionAt` puts it. The map leans around that point, and `showPoint` still lands in the middle of what shows.
+- With `tiltOnlyWhileNavigating` the tilt comes in over about 400 ms when a navigation starts and goes away when it ends. False keeps the map tilted all the time.
+- The position marker, the stops and the destination are drawn upright over the map, not leaned.
+- The far edge of a tilted map is small and soft. `tiltFog` fades the top fifth into `NavigationStyle.tiltFogColor` (`#E8EEF3` on a light theme, `#1E2328` on a dark one). Set it to the background of your tiles.
+- Taps, drags and pinches go through the tilt: `onTap` gives the place under the finger.
+
+Markers of your own in `topLayers` lean with the map. Put them in `uprightMarkers` to keep them upright and tappable:
+
+```dart
+NavigationMap(
+  controller: controller,
+  tilt: 35,
+  uprightMarkers: [
+    UprightMarker(
+      point: const LatLng(40.6403, 22.9439),
+      width: 36,
+      height: 36,
+      alignment: Alignment.topCenter, // a pin: its tip on the point
+      onTap: () => showDetails(),
+      child: const Icon(Icons.location_on, size: 36),
+    ),
+  ],
+  layers: [...],
+)
+```
+
+They also work on a flat map, where they stay upright against the turn of the map.
+
+**What it costs.** The far edge shrinks, so the map is laid out in a box larger than what shows, and flutter_map loads and draws tiles for all of it. With the defaults (`tiltDistance: 1.6`, `positionAt: 0.7`) the box, against the map on screen:
+
+| `tilt` | Wider | Taller | Area, so about the tiles |
+|---|---|---|---|
+| 20 | 1.19 | 1.19 | 1.4 times |
+| 30 | 1.34 | 1.39 | 1.9 times |
+| 35 | 1.44 | 1.56 | 2.2 times |
+| 40 | 1.58 | 1.78 | 2.8 times |
+| 45 | 1.78 | 2.12 | 3.8 times |
+
+These come from the geometry. A smaller `tiltDistance` is a stronger perspective and costs more. The angle is cut where the top of the map would get close to the horizon, at about 50 degrees with the defaults, since past that the box has no end.
+
+Measured on a low end Android phone (60 Hz, profile mode), 15 seconds of a simulated drive per angle, raster tiles at 512 px, the same with tiles cached and not:
+
+| `tilt` | Map 576 x 350, phone sideways | Map full screen, phone upright |
+|---|---|---|
+| 0 | no dropped frames, raster 4.5 ms | no dropped frames, raster 4.4 ms |
+| 30 | no dropped frames, raster 4.8 ms | no dropped frames, raster 5.6 ms |
+| 40 | no dropped frames, raster 4.9 ms | under 1% of frames over budget, raster 9 ms |
+| 45 | no dropped frames, raster 5.0 ms | about 60% of frames over budget, raster 16 ms |
+
+Build time goes from about 4.5 ms flat to 7 ms tilted at every angle, for the upright markers drawn over the map. The cost that grows with the angle is drawing the tiles, and so with the size of the map: a small map takes 45 degrees, a full screen one on the same phone up to about 35. Judge the angle in profile mode (`flutter run --profile`) on the slowest device you support, not in debug.
 
 ### Speed limits
 

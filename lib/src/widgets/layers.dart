@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:material_ui/material_ui.dart';
 
 import '../controller.dart';
+import 'stop_marks.dart';
 import 'style.dart';
 
 /// The route on a flutter_map: what is left of it, wide with an edge, and
@@ -110,56 +111,26 @@ class NavigationStopsLayer extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final destination = controller.destination;
-        if (!controller.isActive || destination == null) {
-          return const SizedBox.shrink();
-        }
-        final s = NavigationStyle.resolve(context, style);
-        final stops = controller.remainingWaypoints;
-        final first = controller.route == null
-            ? 0
-            : controller.route!.waypoints.length - stops.length;
+        final marks = stopMarks(
+          context,
+          controller,
+          style: style,
+          size: size,
+          stopBuilder: stopBuilder,
+          destinationBuilder: destinationBuilder,
+        );
+        if (marks.isEmpty) return const SizedBox.shrink();
         return MarkerLayer(
           markers: [
-            for (var i = 0; i < stops.length; i++)
+            for (final m in marks)
               Marker(
-                point: stops[i],
+                point: m.point,
                 // Upright on a map turned heading up.
                 rotate: true,
                 width: size,
                 height: size,
-                child:
-                    stopBuilder?.call(context, first + i, stops[i]) ??
-                    _Dot(
-                      color: s.stopColor,
-                      border: s.puckBorderColor,
-                      child: Text(
-                        '${first + i + 1}',
-                        style: TextStyle(
-                          color: s.onMarkerColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: size * 0.45,
-                        ),
-                      ),
-                    ),
+                child: m.child,
               ),
-            Marker(
-              point: destination,
-              rotate: true,
-              width: size,
-              height: size,
-              child:
-                  destinationBuilder?.call(context, destination) ??
-                  _Dot(
-                    color: s.destinationColor,
-                    border: s.puckBorderColor,
-                    child: Icon(
-                      Icons.flag,
-                      color: s.onMarkerColor,
-                      size: size * 0.55,
-                    ),
-                  ),
-            ),
           ],
         );
       },
@@ -167,31 +138,57 @@ class NavigationStopsLayer extends StatelessWidget {
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color, required this.border, required this.child});
+/// A marker of your own that [NavigationMap] keeps upright: against the
+/// turn of the map and, on a tilted map, against the tilt, which a marker
+/// in a layer of the map leans with. See [NavigationMap.uprightMarkers].
+@immutable
+class UprightMarker {
+  /// Creates a marker at [point].
+  const UprightMarker({
+    required this.point,
+    required this.child,
+    this.width = 30,
+    this.height = 30,
+    this.alignment = Alignment.center,
+    this.onTap,
+  });
 
-  final Color color;
-  final Color border;
+  /// Where it is on the map.
+  final LatLng point;
+
+  /// What to draw.
   final Widget child;
 
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: border, width: 2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40000000),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Center(child: child),
-    );
-  }
+  /// Width of [child].
+  final double width;
+
+  /// Height of [child].
+  final double height;
+
+  /// Where the marker sits around [point], as in flutter_map:
+  /// [Alignment.center] puts its middle on the point,
+  /// [Alignment.topCenter] puts it above the point with the middle of its
+  /// bottom edge on it (a pin).
+  final Alignment alignment;
+
+  /// A tap on the marker. Without it touches go through to the map, unless
+  /// [child] takes them itself.
+  final VoidCallback? onTap;
+
+  /// The [child], taking taps when [onTap] is set.
+  Widget get tappable => onTap == null
+      ? child
+      : GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: child,
+        );
+
+  /// How far the top left corner of the marker is from its point.
+  Offset get topLeft => Offset(
+    -0.5 * width * (1 - alignment.x),
+    -0.5 * height * (1 - alignment.y),
+  );
 }
 
 /// The position marker: an arrow pointing the way of travel, or a dot when
@@ -219,6 +216,7 @@ class NavigationPositionLayer extends StatelessWidget {
     this.accuracyM,
     this.style,
     this.marker,
+    this.showMarker = true,
   });
 
   /// Where to draw it. Nothing is drawn when null.
@@ -237,13 +235,19 @@ class NavigationPositionLayer extends StatelessWidget {
   /// draw it pointing up.
   final Widget? marker;
 
-  @override
-  Widget build(BuildContext context) {
-    final p = position;
-    if (p == null) return const SizedBox.shrink();
-    final s = NavigationStyle.resolve(context, style);
-    final h = heading;
-    final acc = accuracyM;
+  /// Draw the marker. False leaves only the accuracy circle, for a marker
+  /// drawn somewhere else (over a tilted map, say).
+  final bool showMarker;
+
+  /// The marker for [heading] turned by [turn] degrees more (the map's
+  /// rotation, when it is drawn outside the map): [marker], or the arrow,
+  /// or the dot when [heading] is null.
+  static Widget markerFor(
+    ResolvedNavigationStyle s, {
+    double? heading,
+    double turn = 0,
+    Widget? marker,
+  }) {
     final child =
         marker ??
         CustomPaint(
@@ -252,9 +256,24 @@ class NavigationPositionLayer extends StatelessWidget {
             color: s.puckColor,
             border: s.puckBorderColor,
             arrow: s.puckArrowColor,
-            showArrow: h != null,
+            showArrow: heading != null,
           ),
         );
+    return heading == null
+        ? child
+        : Transform.rotate(
+            angle: (heading + turn) * math.pi / 180,
+            child: child,
+          );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = position;
+    if (p == null) return const SizedBox.shrink();
+    final s = NavigationStyle.resolve(context, style);
+    final h = heading;
+    final acc = accuracyM;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -270,18 +289,17 @@ class NavigationPositionLayer extends StatelessWidget {
               ),
             ],
           ),
-        MarkerLayer(
-          markers: [
-            Marker(
-              point: p,
-              width: s.puckSize,
-              height: s.puckSize,
-              child: h == null
-                  ? child
-                  : Transform.rotate(angle: h * math.pi / 180, child: child),
-            ),
-          ],
-        ),
+        if (showMarker)
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: p,
+                width: s.puckSize,
+                height: s.puckSize,
+                child: markerFor(s, heading: h, marker: marker),
+              ),
+            ],
+          ),
       ],
     );
   }

@@ -1,3 +1,23 @@
+## 0.4.0
+
+Two things for a short map, a phone held sideways or a map next to a panel. Both are opt in, the defaults draw what 0.3.2 drew.
+
+**A compact banner.** `NavigationMap(bannerLayout: ...)` takes `NavigationBannerLayout.full` (the default), `compact`, or `auto`, which goes compact when the map is shorter than 420 logical pixels.
+
+* The compact card sits at the top start, half the map wide (at least 280, at most `bannerMaxWidth`): the icon, the distance and the name of the street, with the exit in front on a roundabout. The whole instruction shows when the road has no name and for an arrival
+* The maneuver right after is a chip under the card with the word and the icon. Recalculating, arrived, off the route and a weak GPS take one row each
+* The voice button is a round map button at the top end, `NavigationVoiceButton`
+* The time left, the distance and the arrival time are a `NavigationEtaBar` along the bottom, one line of 44, with the `bannerActions`. `etaBarPadding` is the space around it. The speed and the re-center button sit above it, and the re-center button has no label there
+* `NavigationBanner` takes `compact` and `showThen`. `NavigationEtaBar` and `NavigationVoiceButton` are exported for a layout of your own
+
+**Tilt.** `NavigationMap(tilt: 35)` leans the map back around the position so more of the road ahead fits. flutter_map has no camera pitch, so it is a perspective drawing of the flat map: the layers lean, and the labels of raster tiles with them.
+
+* `tiltDistance` (1.6 map heights), `tiltOnlyWhileNavigating` (true: it comes in over about 400 ms when a navigation starts and goes when it ends) and `tiltFog` with `NavigationStyle.tiltFogColor`, a haze over the far edge
+* The position marker, the stops and the destination are drawn upright over the tilted map. `uprightMarkers` takes markers of your own (`UprightMarker`: point, size, alignment, child, `onTap`) that stay upright and tappable, on a flat map too
+* The position stays at `positionAt` in every frame, `showPoint` lands in the middle of what shows, and taps and drags go through the tilt
+* The map is laid out larger than what shows, so it loads more tiles: about 1.9 times as many at 30 degrees and 2.8 times at 40 with the defaults. The angle is cut at about 50 degrees, before the top of the map reaches the horizon. Try your angle in profile mode on a slow phone
+* `NavigationPositionLayer` takes `showMarker`, to draw only the accuracy circle
+
 ## 0.3.2
 
 * Dependencies at their latest versions: flutter_map 8.4.0 and material_ui 1.12.0. The rest were already there. No API of the package changed and nothing had to be migrated

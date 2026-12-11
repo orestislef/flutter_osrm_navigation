@@ -63,6 +63,7 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
     this.speedingColor,
     this.onSpeedingColor,
     this.speedLimitColor,
+    this.tiltFogColor,
   });
 
   /// Background of the banner's main row. Default: primary.
@@ -180,6 +181,11 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
   /// The ring of the speed limit sign. Default: a road sign red.
   final Color? speedLimitColor;
 
+  /// The haze over the far edge of a tilted map, see
+  /// [NavigationMap.tiltFog]. Pick the background of your tiles. Default:
+  /// `#E8EEF3` on a light theme, `#1E2328` on a dark one.
+  final Color? tiltFogColor;
+
   /// The style for [context]: [local] over the theme's extension over the
   /// color scheme.
   static ResolvedNavigationStyle resolve(
@@ -236,6 +242,11 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
       speedingColor: s.speedingColor ?? cs.error,
       onSpeedingColor: s.onSpeedingColor ?? cs.onError,
       speedLimitColor: s.speedLimitColor ?? const Color(0xFFD32F2F),
+      tiltFogColor:
+          s.tiltFogColor ??
+          (theme.brightness == Brightness.dark
+              ? const Color(0xFF1E2328)
+              : const Color(0xFFE8EEF3)),
     );
   }
 
@@ -287,6 +298,7 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
       speedingColor: other.speedingColor,
       onSpeedingColor: other.onSpeedingColor,
       speedLimitColor: other.speedLimitColor,
+      tiltFogColor: other.tiltFogColor,
     );
   }
 
@@ -330,6 +342,7 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
     Color? speedingColor,
     Color? onSpeedingColor,
     Color? speedLimitColor,
+    Color? tiltFogColor,
   }) {
     return NavigationStyle(
       bannerColor: bannerColor ?? this.bannerColor,
@@ -370,6 +383,7 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
       speedingColor: speedingColor ?? this.speedingColor,
       onSpeedingColor: onSpeedingColor ?? this.onSpeedingColor,
       speedLimitColor: speedLimitColor ?? this.speedLimitColor,
+      tiltFogColor: tiltFogColor ?? this.tiltFogColor,
     );
   }
 
@@ -433,6 +447,7 @@ class NavigationStyle extends ThemeExtension<NavigationStyle> {
       speedingColor: c(speedingColor, other.speedingColor),
       onSpeedingColor: c(onSpeedingColor, other.onSpeedingColor),
       speedLimitColor: c(speedLimitColor, other.speedLimitColor),
+      tiltFogColor: c(tiltFogColor, other.tiltFogColor),
     );
   }
 }
@@ -482,6 +497,7 @@ class ResolvedNavigationStyle {
     required this.speedingColor,
     required this.onSpeedingColor,
     required this.speedLimitColor,
+    this.tiltFogColor = const Color(0xFFE8EEF3),
   });
 
   /// See [NavigationStyle.bannerColor].
@@ -597,4 +613,7 @@ class ResolvedNavigationStyle {
 
   /// See [NavigationStyle.speedLimitColor].
   final Color speedLimitColor;
+
+  /// See [NavigationStyle.tiltFogColor].
+  final Color tiltFogColor;
 }
